@@ -412,8 +412,8 @@ export default function StudentSubjectDetail() {
       )}
 
       {selectedVideo && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-2xl w-full min-w-0 max-w-4xl max-h-[94dvh] overflow-y-auto overscroll-contain">
             <div className="flex justify-between items-center p-4 border-b border-neutral-200">
               <h2 className="font-bold text-neutral-900 truncate pr-4">{selectedVideo.VideoTitle}</h2>
               <button onClick={closeVideo} disabled={closingVideo} aria-label={closingVideo ? "กำลังบันทึกเวลา" : "ปิดวิดีโอ"} className="shrink-0 text-neutral-500 hover:text-neutral-800 transition">

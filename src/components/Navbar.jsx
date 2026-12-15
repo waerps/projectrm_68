@@ -279,8 +279,8 @@ const cartTotal = cart.reduce((sum, item) => {
 }, 0)
 
   return (
-    <div className="fixed left-0 right-0 top-0 z-50 flex justify-center pt-4 bg-white xl:bg-transparent">
-      {menuOpen && <div className="fixed inset-0 bg-slate-900/30 xl:hidden" aria-hidden="true" />}
+    <div className="fixed left-0 right-0 top-0 z-50 flex justify-center pt-4 bg-white lg:bg-transparent">
+      {menuOpen && <div className="fixed inset-0 bg-slate-900/30 lg:hidden" aria-hidden="true" />}
       <nav className="relative mx-4 md:mx-12 flex h-[65px] w-full max-w-[1384px] items-center justify-between gap-2 sm:gap-4 xl:gap-3 rounded-2xl bg-white px-3 sm:px-4 xl:px-6 shadow-lg">
 
         {/* Logo */}
@@ -297,8 +297,8 @@ const cartTotal = cart.reduce((sum, item) => {
         </Link>
 
         {/* Menu + Search */}
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:gap-4 xl:gap-5 xl:pl-5">
-          <div className="hidden items-center gap-3 whitespace-nowrap xl:flex xl:flex-1 xl:justify-center">
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:gap-4 lg:gap-2 xl:gap-5 xl:pl-5">
+          <div className="hidden items-center gap-2 whitespace-nowrap lg:flex lg:flex-1 lg:justify-center xl:gap-3">
             <Link
               to="/"
               className={`font-medium transition-colors text-xs ${
@@ -403,7 +403,7 @@ const cartTotal = cart.reduce((sum, item) => {
           </div>
 
           {/* Search Box + ปุ่มฟิลเตอร์ */}
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:max-w-sm sm:gap-2 xl:max-w-[285px]">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:max-w-sm sm:gap-2 lg:max-w-[270px] xl:max-w-[285px]">
             <div className="relative min-w-0 flex-1" ref={searchRef}>
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
               <input
@@ -559,8 +559,8 @@ const cartTotal = cart.reduce((sum, item) => {
         {/* ปุ่มด้านขวา */}
         <div className="flex shrink-0 items-center gap-0">
 
-          {/* ── แฮมเบอร์เกอร์: ลิงก์เมนูหลัก + บัญชี สำหรับจอ < md ── */}
-          <div ref={menuRef} className="relative order-last xl:order-none xl:hidden">
+          {/* ── แฮมเบอร์เกอร์: ลิงก์เมนูหลัก + บัญชี สำหรับจอเล็กกว่า lg ── */}
+          <div ref={menuRef} className="relative order-last lg:order-none lg:hidden">
             <button
               type="button"
               onClick={() => {
@@ -685,7 +685,7 @@ const cartTotal = cart.reduce((sum, item) => {
           <NotificationBell role={accountRole || "student"} pagePath={NOTIFICATION_PATH[accountRole] || "/profile/notifications"} />
 
           {/* ── Favorites ── */}
-          <div className="relative hidden xl:block" ref={favRef}>
+          <div className="relative hidden lg:block" ref={favRef}>
             <button
               onClick={() => toggleDrop("fav")}
               aria-label="รายการโปรด"
@@ -751,7 +751,7 @@ const cartTotal = cart.reduce((sum, item) => {
           </div>
 
           {/* ── Cart ── */}
-          <div className="relative hidden xl:block" ref={cartRef}>
+          <div className="relative hidden lg:block" ref={cartRef}>
             <button
               onClick={() => toggleDrop("cart")}
               aria-label="ตะกร้าสินค้า"
@@ -823,7 +823,7 @@ const cartTotal = cart.reduce((sum, item) => {
 
           {/* ── User / Login (โชว์รูป + ชื่อเล่นเท่านั้น) ── */}
           {userData ? (
-            <div className="relative group hidden xl:ml-3 xl:flex items-center gap-2">
+            <div className="relative group hidden xl:ml-3 lg:flex items-center gap-2">
               <Link to={accountHome} className="flex items-center gap-2 cursor-pointer pb-1">
                 <div className="h-8 w-8 rounded-full overflow-hidden border border-orange-200 bg-orange-50 flex-shrink-0">
                   <img
@@ -860,7 +860,7 @@ const cartTotal = cart.reduce((sum, item) => {
               </div>
             </div>
           ) : (
-            <Link to="/login" className="hidden xl:flex h-11 shrink-0 items-center whitespace-nowrap rounded-xl bg-orange-500 px-3 text-white text-sm font-bold hover:bg-orange-600 transition-colors">
+            <Link to="/login" className="hidden lg:flex h-11 shrink-0 items-center whitespace-nowrap rounded-xl bg-orange-500 px-3 text-white text-sm font-bold hover:bg-orange-600 transition-colors">
               เข้าสู่ระบบ
             </Link>
           )}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
-import { getVideoLearningState, submitVideoQuestionAnswer, updateVideoWatchSegments } from "../callapi/callusers_student";
+import VideoJourney from "./VideoJourney";
+import { getVideoJourneyStats, getVideoLearningState, submitVideoQuestionAnswer, updateVideoWatchSegments } from "../callapi/callusers_student";
 
 const requestId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 
@@ -28,6 +29,9 @@ function VideoSession({ video, token, onProgress, onLearningChange, saveRef }) {
   const learningRef = useRef({ questions: [] });
   const activeRef = useRef(null);
   const [learning, setLearning] = useState({ questions: [], correctPercent: 100 });
+  const [position, setPosition] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [stats, setStats] = useState(null);
   const [active, setActive] = useState(null);
   const [selected, setSelected] = useState(null);
   const [feedback, setFeedback] = useState(null);
@@ -47,6 +51,18 @@ function VideoSession({ video, token, onProgress, onLearningChange, saveRef }) {
       .catch(err => { if (!cancelled) setError(String(err)); });
     return () => { cancelled = true; };
   }, [token, video.VideoId, loadAttempt]);
+
+  const statsPosition = active ? Math.floor(active.timestampMs / 1000) : Math.floor(position / 5) * 5;
+  const statsQuestionId = feedback ? active?.questionId : undefined;
+
+  useEffect(() => {
+    if (loading) return;
+    const controller = new AbortController();
+    getVideoJourneyStats(token, video.VideoId, statsPosition, statsQuestionId, controller.signal)
+      .then(result => { if (!controller.signal.aborted) setStats(result); })
+      .catch(() => { if (!controller.signal.aborted) setStats(null); });
+    return () => controller.abort();
+  }, [token, video.VideoId, loading, statsPosition, statsQuestionId]);
 
   const openQuestion = useCallback(question => {
     if (!question || activeRef.current) return;
@@ -100,6 +116,7 @@ function VideoSession({ video, token, onProgress, onLearningChange, saveRef }) {
     const sample = () => {
       if (activeRef.current || loadingRef.current) return;
       const current = element.currentTime;
+      setPosition(current);
       const due = learningRef.current.questions.filter(q => !q.answered).sort((a, b) => a.timestampMs - b.timestampMs)[0];
       if (due && current >= due.timestampMs / 1000) {
         openQuestion(due); saveInBackground(true); return;
@@ -126,6 +143,7 @@ function VideoSession({ video, token, onProgress, onLearningChange, saveRef }) {
     const resume = () => {
       if (resumed || loadingRef.current || !Number.isFinite(element.duration)) return;
       resumed = true;
+      setDuration(element.duration);
       const verified = element.duration * Number(initialProgress.current.percent || 0) / 100;
       const due = learningRef.current.questions.find(q => !q.answered);
       const position = Math.max(0, Math.min(Number(initialProgress.current.time || 0), element.duration, verified + 10, due ? due.timestampMs / 1000 : Infinity));
@@ -135,6 +153,7 @@ function VideoSession({ video, token, onProgress, onLearningChange, saveRef }) {
       if (position > 0) {
         correctingSeek.current = true;
         element.currentTime = position;
+        setPosition(position);
       }
     };
     resumeRef.current = resume;
@@ -152,7 +171,7 @@ function VideoSession({ video, token, onProgress, onLearningChange, saveRef }) {
       }
     };
     const pause = () => { reset(); if (!loadingRef.current) saveInBackground(true); };
-    const seeked = () => { correctingSeek.current = false; reset(); };
+    const seeked = () => { correctingSeek.current = false; reset(); setPosition(element.currentTime); };
     const visibility = () => { if (document.hidden) pause(); };
     document.addEventListener("visibilitychange", visibility);
     const guardPlay = () => { if (activeRef.current || loadingRef.current) element.pause(); else lastSample.current = { current: element.currentTime, now: performance.now() }; };
@@ -184,20 +203,28 @@ function VideoSession({ video, token, onProgress, onLearningChange, saveRef }) {
     } catch (err) { setError(String(err)); } finally { setSubmitting(false); }
   };
 
-  return <div className="relative isolate overflow-hidden rounded-xl bg-black">
-    <video ref={videoRef} src={video.VideoUrl} controls={!active && !loading} inert={Boolean(active) || loading} tabIndex={active || loading ? -1 : 0} disablePictureInPicture controlsList="nodownload noremoteplayback" playsInline className="aspect-video w-full bg-black" preload="metadata" />
+  const quizStats = stats?.quiz?.questionId != null && String(stats.quiz.questionId) === String(active?.questionId) ? stats.quiz : null;
+
+  return <>
+  <div className="relative isolate overflow-hidden rounded-xl bg-black">
+    <video ref={videoRef} src={video.VideoUrl} controls={!active && !loading} inert={Boolean(active) || loading} tabIndex={active || loading ? -1 : 0} disablePictureInPicture controlsList="nodownload noremoteplayback" playsInline className={`aspect-video w-full bg-black ${active ? "max-sm:hidden" : ""}`} preload="metadata" />
     {loading && <div className="absolute inset-0 z-20 grid place-items-center bg-black/70 p-4 text-center text-white"><div>{error || "กำลังเตรียมวิดีโอและคำถาม…"}{error && <button className="mt-3 block w-full rounded-lg bg-orange-500 p-2" onClick={() => setLoadAttempt(value => value + 1)}>ลองโหลดอีกครั้ง</button>}</div></div>}
     {error && !active && !loading && <div role="alert" className="absolute inset-x-0 top-0 z-10 bg-red-50 px-4 py-2 text-xs text-red-700">{error}</div>}
-    {active && <div ref={questionPanelRef} tabIndex={-1} role="dialog" aria-label="คำถามระหว่างเรียน" className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-black/75 p-3 backdrop-blur-sm sm:p-5">
-      <div className="mx-auto w-full max-w-xl overflow-hidden rounded-[28px] bg-white shadow-[0_12px_40px_rgba(249,115,22,0.13)]">
-        <div className="bg-gradient-to-r from-orange-400 to-amber-400 px-6 py-5 text-white"><p className="text-xl font-bold">หยุดคิดสักนิด 🌟</p><p className="mt-1 text-sm text-orange-50">คำถามสั้นๆ ระหว่างเรียน ช่วยเช็กว่าเราเข้าใจเนื้อหาช่วงนี้แล้วหรือยัง</p></div>
-        <div className="p-4 sm:p-5">{error && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}<div className="mb-4 rounded-2xl bg-orange-50 p-4"><p className="text-xs font-bold text-orange-600">ทำอย่างไรถึงจะดูต่อได้?</p><p className="mt-1 text-sm text-neutral-700">เลือกคำตอบ 1 ข้อ แล้วกด “ส่งคำตอบ” ไม่ว่าจะตอบถูกหรือไม่ วิดีโอก็สามารถเล่นต่อได้</p></div>
+    {active && <div ref={questionPanelRef} tabIndex={-1} role="dialog" aria-label="คำถามระหว่างเรียน" className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-black/75 p-2 backdrop-blur-sm max-sm:static sm:max-h-full sm:p-4">
+      <div className="video-journey-reveal mx-auto w-full max-w-xl overflow-hidden rounded-[28px] bg-white shadow-[0_12px_40px_rgba(249,115,22,0.13)]">
+        <div className="bg-gradient-to-r from-orange-400 to-amber-400 px-6 py-5 text-white"><p className="text-xl font-bold">ด่านควิซ · เส้นทางศรเสริม</p><p className="mt-1 text-sm text-orange-50">คำถามสั้นๆ ระหว่างเรียน ช่วยเช็กว่าเราเข้าใจเนื้อหาช่วงนี้แล้วหรือยัง</p></div>
+        <div className="p-4 sm:p-5">{error && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         <h3 className="mb-4 text-lg font-bold text-neutral-900">{active.text}</h3>
         <div className="space-y-2">{active.options.map((option, index) => <button key={option.optionId} disabled={Boolean(feedback) || submitting} onClick={() => setSelected(option.optionId)} className={`flex w-full items-center gap-3 rounded-2xl border-0 px-4 py-3 text-left text-sm outline-none transition focus:outline-none ${selected === option.optionId ? "bg-orange-100 text-orange-900 shadow-[0_3px_12px_rgba(249,115,22,0.14)]" : "bg-neutral-50 text-neutral-700 hover:bg-orange-50"}`}><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${selected === option.optionId ? "bg-orange-500 text-white" : "bg-white text-neutral-500 shadow-sm"}`}>{String.fromCharCode(65 + index)}</span>{option.text}</button>)}</div>
         {feedback && <div className={`mt-4 rounded-2xl p-4 text-sm ${feedback.isCorrect ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}><div className="flex items-center gap-2 font-bold">{feedback.isCorrect ? <CheckCircle2 className="h-5 w-5" /> : <XCircle className="h-5 w-5" />}{feedback.isCorrect ? "เยี่ยมมาก! คำตอบนี้ถูกต้อง" : "ยังไม่ถูก แต่ไม่เป็นไร ลองจดไว้ทบทวนอีกครั้งนะ"}</div>{feedback.explanation && <p className="mt-2 leading-relaxed">{feedback.explanation}</p>}</div>}
+        {feedback && <div className="mt-2 rounded-xl border border-orange-100 bg-orange-50 p-2 text-sm" aria-live="polite">
+          {quizStats ? <div className="flex flex-wrap gap-x-3 gap-y-1"><strong>ผลรวมในคอร์ส</strong><span className="text-emerald-800">ถูก {quizStats.correctCount} คน</span><span className="text-red-800">ผิด {quizStats.incorrectCount} คน</span></div> : <span>ยังไม่มีข้อมูลผลรวมสำหรับข้อนี้</span>}
+        </div>}
         {!feedback ? <button onClick={answer} disabled={!selected || submitting || savingProgress} className="mt-5 flex w-full justify-center rounded-2xl border-0 bg-orange-500 py-3.5 font-bold text-white outline-none transition hover:bg-orange-600 focus:outline-none disabled:bg-neutral-200 disabled:text-neutral-400">{submitting || savingProgress ? <Loader2 className="h-5 w-5 animate-spin" /> : selected ? "ส่งคำตอบและตรวจผล" : "เลือกคำตอบก่อน"}</button> : <button onClick={() => { activeRef.current = null; setActive(null); setFeedback(null); setError(""); videoRef.current?.play()?.catch(() => {}); }} className="mt-5 w-full rounded-2xl border-0 bg-orange-500 py-3.5 font-bold text-white outline-none hover:bg-orange-600 focus:outline-none">เล่นวิดีโอต่อ ▶</button>}
         </div>
       </div>
     </div>}
-  </div>;
+  </div>
+  <VideoJourney position={position} duration={duration} watchPercent={video.WatchPercent} questions={learning.questions} activeQuestionId={active?.questionId} stats={stats} />
+  </>;
 }

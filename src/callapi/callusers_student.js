@@ -340,3 +340,10 @@ export async function submitVideoQuestionAnswer(token, videoId, questionId, opti
     throwNiceError(error);
   }
 }
+
+export async function getVideoJourneyStats(token, videoId, seconds, questionId, signal) {
+  const response = await apiClient.get(`/api/student/videos/${videoId}/journey-stats`, {
+    ...withAuth(token), params: { seconds, questionId }, signal,
+  });
+  return response.data;
+}
